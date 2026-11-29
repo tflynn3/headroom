@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Headroom</string>
+	<key>CFBundleDisplayName</key>
+	<string>Headroom</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.headroom.app</string>
+	<key>CFBundleExecutable</key>
+	<string>Headroom</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Headroom measures agent workspaces, such as Codex tasks in Documents, to show what is using disk space.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Headroom measures large files and projects on your Desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Headroom finds old installers and large downloads.</string>
+</dict>
+</plist>
