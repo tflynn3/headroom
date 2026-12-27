@@ -453,7 +453,7 @@ public enum DiskScanner {
             case .delete, .truncate, .nothing, .trash: groupable = true
             default: groupable = false
             }
-            if item.totalBytes >= thresholds.listed || item.category == .vms || item.category == .models
+            if item.category == .workspaces || item.totalBytes >= thresholds.listed || item.category == .vms || item.category == .models
                 || item.tags.contains("clone") || !groupable {
                 kept.append(item)
                 continue
@@ -461,21 +461,20 @@ public enum DiskScanner {
             if item.totalBytes < 1_000_000 { continue }
             let key: String
             switch item.category {
-            case .workspaces, .agentData: key = "\(item.category.rawValue)|all"
+            case .agentData: key = "\(item.category.rawValue)|all"
             default: key = "\(item.category.rawValue)|\(item.verdict.rawValue)|\(item.cleanup.summary)"
             }
             small[key, default: []].append(item)
         }
         for (key, members) in small {
             guard members.count > 1, let first = members.first else { kept += members; continue }
-            let mixed = first.category == .workspaces || first.category == .agentData
+            let mixed = first.category == .agentData
             let noun: String
             switch first.category {
             case .builds: noun = "build folders"
             case .caches: noun = "caches"
             case .logs: noun = "logs"
             case .installers: noun = "installers"
-            case .workspaces: noun = "workspaces"
             case .agentData: noun = "agent folders"
             default: noun = "items"
             }
@@ -492,7 +491,7 @@ public enum DiskScanner {
             } else {
                 detail = small + ". " + (first.verdict == .inUse ? "Each is in use." : "Each holds something to keep.")
             }
-            var group = Item(id: "group:" + key, category: first.category, title: "\(members.count) smaller \(noun)",
+            let group = Item(id: "group:" + key, category: first.category, title: "\(members.count) smaller \(noun)",
                              paths: members.flatMap(\.paths).sorted(),
                              bytes: members.reduce(0) { $0 + $1.bytes },
                              totalBytes: members.reduce(0) { $0 + $1.totalBytes },
@@ -502,10 +501,6 @@ public enum DiskScanner {
                              cleanup: mixed ? .nothing : first.cleanup,
                              detail: detail,
                              tags: members.reduce(into: Set(["group"])) { $0.formUnion($1.tags) })
-            if first.category == .workspaces, members.contains(where: { $0.tags.contains("local-work") }) {
-                let count = members.filter { $0.tags.contains("local-work") }.count
-                group.notes.append("\(count) of them have work that exists only on this Mac.")
-            }
             kept.append(group)
         }
         return kept

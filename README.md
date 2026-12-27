@@ -18,6 +18,16 @@ Headroom is a native macOS storage inspector for developer machines. See which p
 | Workspaces | Codex tasks, T3 and Claude worktrees, project folders | Old runs, often with work that exists nowhere else |
 | Agent history | Codex, Claude Code, T3 and Gemini data | Shown, never removed |
 
+## Explore a workspace
+
+Choose **Workspaces** and click a row to measure the current folder, including hidden files and nested build outputs. The checkbox selects items for cleanup separately. Small workspaces appear individually after a fresh scan.
+
+- **Contents** ranks the immediate folders and files by allocated space. Open a folder to see its breakdown. The up arrow goes back one level and the home icon returns to the workspace root.
+- **Largest files** ranks files throughout the open folder. Filter by name or right-click to jump to the containing folder.
+- **File types** totals each extension. Select one to see its files.
+
+The explorer is read-only. It measures the selected workspace on demand, keeps its tree in memory while open and can refresh independently of a full scan. Links are not followed. Hard links count once per workspace, so the live total can differ from the main scan, which counts shared files once across the Mac.
+
 ## Deep cleanup and external backups
 
 The overview offers **Deep cleanup** across categories. It starts with safe candidates and adds individual installers and unfamiliar caches unchanged for 30 days. Deselect anything you want to keep. Review items require explicit confirmation. The CLI safe selection excludes review items.

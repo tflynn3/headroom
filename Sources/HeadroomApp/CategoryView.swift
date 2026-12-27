@@ -19,13 +19,34 @@ extension Item {
 struct CategoryView: View {
     var category: Category
     @Environment(AppModel.self) private var model
+    @State private var query = ""
     @State private var focus: Item.ID?
     @State private var sortOrder = [KeyPathComparator(\Item.totalBytes, order: .reverse)]
 
     private var items: [Item] { model.items(in: category).sorted(using: sortOrder) }
+    private var visible: [Item] {
+        query.isEmpty ? items : items.filter {
+            $0.title.localizedCaseInsensitiveContains(query) || $0.path.localizedCaseInsensitiveContains(query)
+        }
+    }
     private var chosen: [Item] { items.filter { model.checked.contains($0.id) } }
 
     var body: some View {
+        let selected = focus.flatMap { id in items.first { $0.id == id } }
+        ZStack {
+            categoryList
+                .opacity(category == .workspaces && selected != nil ? 0 : 1)
+                .allowsHitTesting(category != .workspaces || selected == nil)
+                .accessibilityHidden(category == .workspaces && selected != nil)
+            if category == .workspaces, let selected {
+                WorkspaceView(item: selected) { focus = nil }
+                    .id(selected.id)
+            }
+        }
+        .navigationTitle(category.title)
+    }
+
+    private var categoryList: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -45,7 +66,7 @@ struct CategoryView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            if let item = items.first(where: { $0.id == focus }) {
+            if category != .workspaces, let item = items.first(where: { $0.id == focus }) {
                 Divider()
                 ItemDetail(item: item) { focus = nil }
                     .frame(width: 290)
@@ -55,7 +76,6 @@ struct CategoryView: View {
         .onAppear {
             if let id = model.inspectedItem { focus = id; model.inspectedItem = nil }
         }
-        .navigationTitle(category.title)
     }
 
     private var header: some View {
@@ -63,12 +83,17 @@ struct CategoryView: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(category.title).font(.title2.weight(.semibold))
                 Text(Format.bytes(model.result?.bytes(in: category) ?? 0)).font(.title3).foregroundStyle(.secondary)
+                if category == .workspaces {
+                    Spacer()
+                    TextField("Find workspace by name or path", text: $query)
+                        .textFieldStyle(.roundedBorder).frame(maxWidth: 245)
+                }
                 if let safe = model.result?.safeBytes(in: category), safe > 0 {
                     Text("· \(Format.bytes(safe)) safe to remove").foregroundStyle(.secondary)
                 }
             }
             if category == .workspaces {
-                Text("The category total excludes data counted elsewhere. Each row shows the whole workspace, including nested build outputs and caches.")
+                Text("Select a workspace to explore folders, largest files and file types. Row sizes include nested build outputs and caches. The category total excludes data counted elsewhere.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Text(category.explainer).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -79,7 +104,8 @@ struct CategoryView: View {
     }
 
     private var table: some View {
-        VStack(spacing: 0) {
+        let visible = visible
+        return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Spacer().frame(width: 20)
                 sortButton("Name", key: \.title).frame(maxWidth: .infinity, alignment: .leading)
@@ -92,13 +118,14 @@ struct CategoryView: View {
             Divider()
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(items) { item in
+                    if visible.isEmpty { Text("No matching workspaces").foregroundStyle(.secondary).padding() }
+                    ForEach(visible) { item in
                         HStack(spacing: 8) {
                             Toggle("Select \(item.title)", isOn: Binding(
                                 get: { model.checked.contains(item.id) },
                                 set: { on in
                                     if on { model.checked.insert(item.id) } else { model.checked.remove(item.id) }
-                                    focus = item.id
+                                    if category != .workspaces { focus = item.id }
                                 }))
                                 .labelsHidden().toggleStyle(.checkbox).disabled(!item.canClean)
                                 .frame(width: 20)
@@ -160,10 +187,12 @@ struct CategoryView: View {
                                 : "\(chosen.count) selected · \(Format.bytes(chosen.reduce(0) { $0 + $1.totalBytes }))")
                 .foregroundStyle(.secondary)
             Spacer()
-            Button("Select safe") {
-                for item in items where item.verdict == .safe && item.canClean { model.checked.insert(item.id) }
+            if category != .workspaces {
+                Button("Select safe") {
+                    for item in items where item.verdict == .safe && item.canClean { model.checked.insert(item.id) }
+                }
+                .disabled(!items.contains { $0.verdict == .safe && $0.canClean })
             }
-            .disabled(!items.contains { $0.verdict == .safe && $0.canClean })
             Button("Clear") { for item in items { model.checked.remove(item.id) } }
                 .disabled(chosen.isEmpty)
             Button("Review cleanup…") { model.review(chosen) }

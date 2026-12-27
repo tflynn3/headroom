@@ -464,3 +464,49 @@ extension BackupTests {
         #expect(scan.deepCleanup == [safe, cache, installer])
     }
 }
+
+struct WorkspaceTreeTests {
+    @Test func includesHiddenNestedFilesAndDoesNotFollowLinks() throws {
+        let f = try Fixture()
+        let root = f.home + "/repos/sample"
+        let file = try f.write("repos/sample/.build/sub/output.bin", megabytes: 2)
+        try f.write("repos/sample/other.BIN", megabytes: 1)
+        try f.write("repos/sample/README")
+        try f.write("elsewhere/huge", megabytes: 3)
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: root + "/empty", withIntermediateDirectories: false)
+        try fm.linkItem(atPath: file, toPath: root + "/copy.bin")
+        try fm.createSymbolicLink(atPath: root + "/shortcut", withDestinationPath: f.home + "/elsewhere")
+        let tree = try WorkspaceTree.measure(root)
+        let top = tree.nodes[0]
+        #expect(tree.children(of: 0).count == 6)
+        #expect(top.bytes >= 3_000_000 && top.bytes < 3_100_000)
+        #expect(top.files == 5)
+        #expect(tree.sharedLinks == 1)
+        #expect(tree.files(in: 0, type: ".bin").count == 3)
+        #expect(tree.types(in: 0).first?.id == ".bin")
+        #expect(tree.types(in: 0).reduce(Int64(0)) { $0 + $1.bytes } == top.bytes)
+        let build = try #require(tree.nodes.first { $0.name == ".build" })
+        let nested = try #require(tree.files(in: build.id).first)
+        #expect(tree.fullPath(nested) == file)
+        #expect(tree.children(of: build.id).count == 1)
+        #expect(tree.nodes.first { $0.name == "shortcut" }?.isLink == true)
+        #expect(throws: CocoaError.self) { try WorkspaceTree.measure(root + "/shortcut") }
+    }
+
+    @Test func everyWorkspaceIsListedAndMeasured() throws {
+        let f = try Fixture()
+        try f.write("repos/a/package.json")
+        try f.write("repos/a/node_modules/dependency/data", megabytes: 1.2)
+        try f.write("repos/b/file", megabytes: 0.1)
+        var config = f.config
+        config.thresholds.listed = 50_000_000
+        let items = DiskScanner.scan(config).items(in: .workspaces)
+        #expect(items.count == 2)
+        for item in items {
+            #expect(item.paths.count == 1)
+            let tree = try WorkspaceTree.measure(item.path)
+            #expect(tree.nodes[0].bytes == item.totalBytes)
+        }
+    }
+}
