@@ -18,6 +18,16 @@ Headroom is a native macOS storage inspector for developer machines. See which p
 | Workspaces | Codex tasks, T3 and Claude worktrees, project folders | Old runs, often with work that exists nowhere else |
 | Agent history | Codex, Claude Code, T3 and Gemini data | Shown, never removed |
 
+## Deep cleanup and external backups
+
+The overview offers **Deep cleanup** across categories. It starts with safe candidates and adds individual installers and unfamiliar caches unchanged for 30 days. Deselect anything you want to keep. Review items require explicit confirmation. The CLI safe selection excludes review items.
+
+The scanner surfaces large files and models from 100 MB and unfamiliar caches and temporary folders from 50 MB. **Apps & media** shows read-only totals for applications, app support, media and Trash where macOS grants access.
+
+For an eligible single file or folder in your home directory, open its details or right-click it and choose **Archive to drive…**. Connect a writable external volume with enough room for the compressed archive and a temporary full extraction. Headroom creates an unencrypted tar.gz under `Headroom Backups`, tests extraction, compares file contents and link targets, and rechecks cleanup permissions before moving the original to Trash. Empty Trash in Finder to reclaim space.
+
+Open **Backups** and click **Restore** to recover to the original path. The parent folder must still exist and the destination must be vacant. The drive retains its copy. Keep the local Headroom data folder for the backup index and SHA-256 checksums. If the index is lost, the archives can still be opened manually. The verification covers file data and folder structure, not every macOS metadata attribute.
+
 ## Statuses
 
 - **Safe to remove**: rebuilds or downloads again.

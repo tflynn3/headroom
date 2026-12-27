@@ -109,6 +109,9 @@ public enum DiskScanner {
         let config = catalog.config
         split(config.home, depth: 0)
         for path in catalog.libraryRoots where fm.fileExists(atPath: path) { jobs.append(path) }
+        // Keep inventory roots outside the managed cleanup roots.
+        split(config.home + "/Library/Application Support", depth: 0)
+        if config.home == NSHomeDirectory() { split("/Applications", depth: 0) }
         let caches = config.home + "/Library/Caches"
         if fm.fileExists(atPath: caches) { split(caches, depth: 0) }
         if fm.fileExists(atPath: "/Applications/Docker.app") {
@@ -216,7 +219,7 @@ public enum DiskScanner {
     private static func analyse(_ found: inout Found, processes: ProcessSnapshot, colima: [String: String]) {
         var item = found.item
         defer { found.item = item }
-        if item.category == .agentData || item.tags.contains("clone") { return }
+        if item.category == .storage || item.category == .agentData || item.tags.contains("clone") { return }
 
         if item.tags.contains("vm") {
             analyseVM(&item, processes: processes, colima: colima)

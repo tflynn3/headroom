@@ -4,6 +4,7 @@ import SwiftUI
 /// Shows exactly what will happen, after checking again, before anything is touched.
 struct ReviewSheet: View {
     @Environment(AppModel.self) private var model
+    @State private var excluded = Set<String>()
     @State private var acknowledged = false
 
     var body: some View {
@@ -13,7 +14,7 @@ struct ReviewSheet: View {
                 result(report)
             } else if let checks = model.checks {
                 list(checks)
-                footer(checks)
+                footer(checks.filter { !excluded.contains($0.id) })
             } else {
                 Spacer()
                 HStack(spacing: 10) {
@@ -49,8 +50,17 @@ struct ReviewSheet: View {
 
     private func row(_ check: Check) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: check.ready ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                .foregroundStyle(check.ready ? Verdict.safe.tint : Insight.Level.critical.tint)
+            if check.ready {
+                Toggle("Include " + check.item.title, isOn: Binding(
+                    get: { !excluded.contains(check.id) },
+                    set: { include in
+                        if include { excluded.remove(check.id) } else { excluded.insert(check.id) }
+                        acknowledged = false
+                    }
+                )).toggleStyle(.checkbox).labelsHidden().disabled(model.isCleaning)
+            } else {
+                Image(systemName: "xmark.octagon.fill").foregroundStyle(Insight.Level.critical.tint)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(check.item.title).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
@@ -121,7 +131,7 @@ struct ReviewSheet: View {
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.isCleaning)
                 Button(ready.count == 1 ? "Clean up 1 item" : "Clean up \(ready.count) items", role: .destructive) {
-                    model.clean()
+                    model.clean(excluding: excluded)
                 }
                 .disabled(ready.isEmpty || model.isCleaning || (needsLook && !acknowledged))
             }

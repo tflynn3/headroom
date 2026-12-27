@@ -36,6 +36,19 @@ struct OverviewContent: View {
             }
             if let result = model.result {
                 accessCard(result)
+                let candidates = result.deepCleanup
+                if !candidates.isEmpty {
+                    Card(title: "Deep cleanup") {
+                        HStack(spacing: 18) {
+                            Text("Includes safe items plus installers and unfamiliar caches unchanged for 30 days. Review before deleting.")
+                                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            Button("Review " + Format.bytes(candidates.reduce(0) { $0 + $1.bytes }) + "…") {
+                                model.review(candidates)
+                            }.disabled(model.isScanning)
+                        }
+                    }
+                }
                 ScanChangesView(result: result)
                 UsageCard(result: result)
                 if !model.insights.isEmpty { suggestions }
@@ -122,7 +135,7 @@ struct OverviewContent: View {
 
     private func footer(_ result: ScanResult) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(result.filesScanned.formatted()) files in \(Int(result.seconds)) seconds. Pictures, Music, Movies and most of ~/Library aren't scanned.")
+            Text("\(result.filesScanned.formatted()) files in \(Int(result.seconds)) seconds. Includes app and media totals. Only selected Library folders are scanned.")
             if !result.unreadable.isEmpty {
                 Text("macOS kept \(result.unreadable.count) folder\(result.unreadable.count == 1 ? "" : "s") private.")
                     .help(result.unreadable.map { Format.tilde($0) }.joined(separator: "\n"))
@@ -147,7 +160,7 @@ struct UsageCard: View {
     }
 
     private var parts: [Part] {
-        let order: [Category] = [.workspaces, .builds, .vms, .caches, .models, .logs, .installers, .agentData, .largeFiles]
+        let order: [Category] = [.workspaces, .builds, .vms, .caches, .models, .logs, .installers, .agentData, .largeFiles, .storage]
         var parts = order.compactMap { category -> Part? in
             let bytes = result.bytes(in: category)
             guard bytes > 0 else { return nil }
@@ -155,7 +168,7 @@ struct UsageCard: View {
                         safe: result.safeBytes(in: category), category: category)
         }
         let listed = parts.reduce(0) { $0 + $1.bytes }
-        parts.append(Part(id: "unlisted", label: "macOS, apps and everything else",
+        parts.append(Part(id: "unlisted", label: "macOS and everything else",
                           bytes: max(0, result.volume.used - listed), color: Series.unlisted))
         return parts
     }

@@ -99,6 +99,7 @@ struct Walker {
         var argv: [UnsafeMutablePointer<CChar>?] = [rootCopy, nil]
         guard let stream = fts_open(&argv, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil) else { return out }
         defer { fts_close(stream) }
+        let inventory = catalog.inventoryOnly(root)
         let fileFloor = min(catalog.config.thresholds.logFile, catalog.config.thresholds.installer,
                             catalog.config.thresholds.modelFile, catalog.config.thresholds.largeFile)
 
@@ -113,13 +114,13 @@ struct Walker {
             case FTS_D:
                 let path = String(cString: entry.pointee.fts_path)
                 let name = String(cString: namePointer)
-                if catalog.isSkipped(path, name: name) {
+                if !inventory, catalog.isSkipped(path, name: name) {
                     fts_set(stream, entry, FTS_SKIP)
                     continue
                 }
                 note(child: name, in: &stack)
                 let parentSealed = stack.last?.sealed ?? false
-                let sealed = parentSealed || catalog.isOpaque(path: path, name: name)
+                let sealed = inventory || parentSealed || catalog.isOpaque(path: path, name: name)
                 stack.append(Frame(path: path, name: name, level: level, ancestorSealed: parentSealed, sealed: sealed,
                                    noFileItems: (stack.last?.noFileItems ?? false) || catalog.known[path] != nil
                                        || catalog.isScratch(path),
@@ -146,7 +147,7 @@ struct Walker {
                 }
 
                 let listable = !(stack.last?.sealed ?? false) && !(stack.last?.noFileItems ?? false)
-                if regular, listable, bytes >= fileFloor,
+                if regular, listable, bytes >= fileFloor, !inventory,
                    var item = catalog.fileItem(path: String(cString: entry.pointee.fts_path), bytes: bytes) {
                     item.modified = Date(timeIntervalSince1970: TimeInterval(modified))
                     var weeks = zeros
@@ -254,6 +255,11 @@ struct Walker {
             return item("known:" + path, folder.category, folder.title, folder.verdict, folder.cleanup, folder.detail,
                         tags: folder.tags.union(["known"]))
         }
+        if frame.level == 0, catalog.inventoryOnly(path) {
+            let title = parent.hasSuffix("/Application Support") ? "App data · " + name : (name == ".Trash" ? "Trash" : name)
+            return item("inventory:" + path, .storage, title, .keep, .nothing,
+                        "Measured for reference only. Manage this in Finder or the owning app.")
+        }
         if parent == catalog.home + "/Library/Caches",
            name.lowercased().contains("updater") || name.hasSuffix(".ShipIt") {
             return item("update:" + path, .installers, "Downloaded update · \(name)", .safe, .delete,
@@ -314,7 +320,8 @@ struct Walker {
                         idle ? "Temporary files untouched for over a day." : "Temporary files written in the last day.",
                         tags: ["temporary"])
         }
-        if parent == catalog.home + "/Library/Caches", total >= thresholds.unknownCache {
+        if (parent == catalog.home + "/Library/Caches" || parent == catalog.home + "/.cache"),
+           frame.bytes >= thresholds.unknownCache, frame.claimed == 0 {
             return item("cache:" + path, .caches, "App cache · \(name)", .review, .delete,
                         "A cache Headroom doesn't know. Quit the app before removing it.", tags: ["unknown-cache"])
         }

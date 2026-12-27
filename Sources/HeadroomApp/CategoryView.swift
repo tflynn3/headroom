@@ -41,7 +41,7 @@ struct CategoryView: View {
                         table.frame(width: bounds.size.width, height: bounds.size.height)
                     }
                     Divider()
-                    footer
+                    if category != .storage { footer }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -126,6 +126,7 @@ struct CategoryView: View {
                         .padding(.vertical, 4)
                         .background(focus == item.id ? Color.accentColor.opacity(0.18) : .clear)
                         .contextMenu {
+                            if item.canArchive { ArchiveButton(item: item) }
                             Button("Show in Finder") { reveal(item.path) }
                             Button("Copy path") { copyToClipboard(item.paths.joined(separator: "\n")) }
                         }
@@ -203,6 +204,7 @@ struct ItemDetail: View {
                         Divider()
                         Text("Cleaning it would").font(.subheadline.weight(.semibold))
                         Text(item.cleanup.summary).fixedSize(horizontal: false, vertical: true)
+                        if item.canArchive { ArchiveButton(item: item) }
                     }
                     Divider()
                     Text("Where").font(.subheadline.weight(.semibold))
@@ -223,5 +225,15 @@ struct ItemDetail: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+    }
+}
+
+private struct ArchiveButton: View {
+    let item: Item
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Archive to drive…", systemImage: "externaldrive") { model.transfer = .archive(item) }
+            .disabled(model.isScanning)
     }
 }

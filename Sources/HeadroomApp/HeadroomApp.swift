@@ -77,6 +77,9 @@ struct MainWindow: View {
         .sheet(isPresented: Binding(get: { model.reviewItems != nil }, set: { if !$0 { model.closeReview() } })) {
             ReviewSheet().environment(model)
         }
+        .sheet(item: Binding(get: { model.transfer }, set: { model.transfer = $0 })) { transfer in
+            TransferSheet(transfer: transfer).environment(model)
+        }
         .alert("Headroom", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("OK") {}
         } message: {
@@ -94,6 +97,7 @@ struct PaneView: View {
         case .category(let category): CategoryView(category: category).id(category)
         case .rules: RulesView()
         case .activity: ActivityView()
+        case .backups: BackupsView()
         }
     }
 }
@@ -108,10 +112,11 @@ struct Sidebar: View {
                 ForEach([Category.builds, .caches, .vms, .models, .logs, .installers]) { row($0) }
             }
             Section("Your work") {
-                ForEach([Category.workspaces, .agentData, .largeFiles]) { row($0) }
+                ForEach([Category.workspaces, .agentData, .largeFiles, .storage]) { row($0) }
             }
             Section("Stay ahead") {
                 Label("Agent rules", systemImage: "list.bullet.clipboard").tag(Pane.rules)
+                Label("Backups", systemImage: "externaldrive").tag(Pane.backups)
                 Label("Activity", systemImage: "clock.arrow.circlepath").tag(Pane.activity)
             }
         }

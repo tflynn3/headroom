@@ -17,9 +17,9 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>1.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>LSApplicationCategoryType</key>
@@ -32,5 +32,7 @@
 	<string>Headroom measures large files and projects on your Desktop.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Headroom finds old installers and large downloads.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>Headroom saves and restores verified backups on the drive you select.</string>
 </dict>
 </plist>

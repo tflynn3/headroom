@@ -399,3 +399,68 @@ private let hash = "0123456789abcdef0123456789abcdef"
         #expect(saved.lastCleanup(of: project, activity: [entry]) == nil)
     }
 }
+
+struct BackupTests {
+    @Test func protectsInventoryAndFindsMoreCaches() throws {
+        let f = try Fixture()
+        try f.write("Pictures/Photos.photoslibrary/large.log", megabytes: 3)
+        try f.write("Movies/node_modules/movie", megabytes: 1)
+        try f.write("Library/Application Support/Example/download.dmg", megabytes: 3)
+        try f.write(".cache/pip/wheel", megabytes: 1)
+        try f.write(".cache/other/data", megabytes: 1)
+        var config = f.config
+        config.thresholds.unknownCache = 500_000
+        let result = DiskScanner.scan(config)
+        #expect(result.items(in: .storage).count == 3)
+        #expect(result.bytes(in: .storage) >= 7_000_000)
+        #expect(result.items.filter(\.canClean).allSatisfy { $0.category == .caches })
+        #expect(result.items.first { $0.path.hasSuffix("/pip") }?.verdict == .safe)
+        #expect(result.items.first { $0.path.hasSuffix("/other") }?.verdict == .review)
+    }
+
+    @Test func verifiesAndRestoresWithoutOverwriting() throws {
+        let f = try Fixture()
+        let fm = FileManager.default
+        let folder = URL(fileURLWithPath: f.home + "/Downloads/-sample folder")
+        let data = try f.write("Downloads/-sample folder/content", megabytes: 1)
+        try fm.createSymbolicLink(atPath: folder.path + "/link", withDestinationPath: "content")
+        let directory = URL(fileURLWithPath: f.root)
+        let drive = BackupDrive(id: "test", root: directory)
+        let backups = Backups(store: Store(directory: directory))
+        let record = try backups.create(folder, in: directory, drive: drive) { _ in }
+        #expect(record.bytes < 100_000)
+        #expect(backups.list().first?.id == record.id)
+        #expect(throws: BackupFailure.self) { try backups.restore(record, from: directory, config: f.config) }
+        try fm.removeItem(at: folder)
+        var protected = f.config
+        protected.protectedPaths = [data]
+        #expect(throws: BackupFailure.self) { try backups.restore(record, from: directory, config: protected) }
+        try backups.restore(record, from: directory, config: f.config)
+        #expect(fm.contents(atPath: data) == Data(repeating: 7, count: 1_000_000))
+        #expect(try fm.destinationOfSymbolicLink(atPath: folder.path + "/link") == "content")
+        try fm.removeItem(at: folder)
+        try Data("corrupt".utf8).write(to: directory.appendingPathComponent(record.filename))
+        #expect(throws: BackupFailure.self) { try backups.restore(record, from: directory, config: f.config) }
+        #expect(!fm.fileExists(atPath: folder.path))
+    }
+}
+
+extension BackupTests {
+    @Test func deepCleanupLimitsReviewItemsToStaleCachesAndInstallers() throws {
+        let f = try Fixture()
+        var scan = DiskScanner.scan(f.config)
+        let safe = f.item("build")
+        var cache = f.item("cache", category: .caches, verdict: .review, tags: ["unknown-cache"])
+        cache.modified = scan.date.addingTimeInterval(-31 * 86_400)
+        var installer = f.item("installer", category: .installers, verdict: .review)
+        installer.modified = cache.modified
+        var recent = installer
+        recent.modified = scan.date
+        var busy = cache
+        busy.verdict = .inUse
+        var personal = installer
+        personal.category = .largeFiles
+        scan.items = [safe, cache, installer, recent, busy, personal]
+        #expect(scan.deepCleanup == [safe, cache, installer])
+    }
+}

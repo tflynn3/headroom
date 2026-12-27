@@ -2,7 +2,7 @@ import Foundation
 
 /// How Headroom groups disk use. The grouping follows how agentic coding fills a disk.
 public enum Category: String, Codable, CaseIterable, Sendable, Identifiable {
-    case builds, caches, vms, models, logs, installers, workspaces, agentData, largeFiles
+    case builds, caches, vms, models, logs, installers, workspaces, agentData, largeFiles, storage
 
     public var id: String { rawValue }
 
@@ -16,6 +16,7 @@ public enum Category: String, Codable, CaseIterable, Sendable, Identifiable {
         case .installers: return "Installers"
         case .workspaces: return "Workspaces"
         case .agentData: return "Agent history"
+        case .storage: return "Apps & media"
         case .largeFiles: return "Large files"
         }
     }
@@ -30,6 +31,7 @@ public enum Category: String, Codable, CaseIterable, Sendable, Identifiable {
         case .installers: return "shippingbox"
         case .workspaces: return "folder"
         case .agentData: return "bubble.left.and.text.bubble.right"
+        case .storage: return "externaldrive"
         case .largeFiles: return "doc"
         }
     }
@@ -53,8 +55,10 @@ public enum Category: String, Codable, CaseIterable, Sendable, Identifiable {
             return "One folder per agent task or project. Old runs are often the biggest thing on the disk, but they can hold commits and files that exist nowhere else, so Headroom checks git before offering to remove one."
         case .agentData:
             return "Chat history, memory and settings kept by coding agents. Headroom shows the size and never deletes it."
+        case .storage:
+            return "Applications, app support, media folders and Trash. These totals are read-only. Open a row in Finder to manage it."
         case .largeFiles:
-            return "Files over 500 MB that don't belong to any other group."
+            return "Files of at least 100 MB that don't belong to any other group."
         }
     }
 }
@@ -201,6 +205,17 @@ public struct ScanResult: Codable, Sendable {
 
     public func bytes(in category: Category) -> Int64 {
         items.reduce(0) { $0 + ($1.category == category ? $1.bytes : 0) }
+    }
+
+    /// Extend the normal selection only to stale installers and unrecognized caches.
+    public var deepCleanup: [Item] {
+        items.filter { item in
+            guard item.canClean else { return false }
+            if item.verdict == .safe { return true }
+            guard item.paths.count == 1, let changed = item.modified,
+                  date.timeIntervalSince(changed) >= 30 * 86_400 else { return false }
+            return item.category == .installers || item.tags.contains("unknown-cache")
+        }
     }
 
     public func safeBytes(in category: Category? = nil) -> Int64 {

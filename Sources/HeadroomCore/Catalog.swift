@@ -3,11 +3,11 @@ import Foundation
 public struct Thresholds: Sendable {
     /// Smaller build folders, installers, logs and workspaces are grouped together.
     public var listed: Int64 = 50_000_000
-    public var largeFile: Int64 = 500_000_000
-    public var modelFile: Int64 = 200_000_000
+    public var largeFile: Int64 = 100_000_000
+    public var modelFile: Int64 = 100_000_000
     public var logFile: Int64 = 20_000_000
-    public var temporary: Int64 = 100_000_000
-    public var unknownCache: Int64 = 300_000_000
+    public var temporary: Int64 = 50_000_000
+    public var unknownCache: Int64 = 50_000_000
     public var installer: Int64 = 1_000_000
     public init() {}
 }
@@ -119,6 +119,10 @@ struct Catalog {
               .command(["go", "clean", "-modcache"]), tags: ["go"])
         cache("Library/Caches/Homebrew", "Homebrew downloads")
         cache("Library/Caches/pip", "pip cache")
+        cache(".cache/pip", "pip download cache")
+        cache("Library/Caches/uv", "uv package cache")
+        cache(".cache/ms-playwright", "Playwright browsers")
+        cache(".cache/go-build", "Go compilation cache")
         cache(".cache/uv", "uv cache", "Downloaded again when needed. Existing environments keep working.")
         cache(".npm/_cacache", "npm cache")
         cache(".npm/_npx", "npx packages")
@@ -205,8 +209,7 @@ struct Catalog {
         [
             "Library/Logs", "Library/pnpm", "Library/org.swift.swiftpm",
             "Library/Developer/Xcode", "Library/Developer/CoreSimulator",
-            "Library/Application Support/Claude", "Library/Application Support/Codex",
-            "Library/Application Support/Cursor", "Library/Application Support/Code",
+            "Pictures", "Movies", "Music", ".Trash",
         ].map { home + "/" + $0 }
     }
 
@@ -223,7 +226,13 @@ struct Catalog {
         return path.dropFirst(home.count + 1).split(separator: "/")
     }
 
-    /// Never entered. These are personal media or are handled separately.
+    func inventoryOnly(_ path: String) -> Bool {
+        let parent = (path as NSString).deletingLastPathComponent
+        return parent == "/Applications" || parent == home + "/Library/Application Support"
+            || ["Pictures", "Music", "Movies", ".Trash"].contains { path == home + "/" + $0 }
+    }
+
+    /// Handled separately as read-only totals.
     func isSkipped(_ path: String, name: String) -> Bool {
         if name.hasSuffix(".photoslibrary") || name.hasSuffix(".musiclibrary") { return true }
         guard let parts = relative(path), parts.count == 1 else { return false }
@@ -336,6 +345,9 @@ struct Catalog {
                                   detail: "Ignored by git and rebuilt from source.", requiresIgnore: true)
         return [
             "node_modules": node,
+            ".parcel-cache": node,
+            ".svelte-kit": node,
+            ".nuxt": node,
             ".next": RebuildRule(siblings: ["package.json"], detail: "Next.js rebuilds it."),
             ".turbo": RebuildRule(siblings: ["package.json"], detail: "Turborepo rebuilds it."),
             ".venv": python,

@@ -9,6 +9,7 @@ enum Pane: Hashable {
     case category(Category)
     case rules
     case activity
+    case backups
 }
 
 /// Everything the window, the menu bar and the settings share.
@@ -23,6 +24,7 @@ final class AppModel {
     var inspectedItem: Item.ID?
     var pane: Pane = .overview
 
+    var transfer: Transfer?
     var isScanning = false
     var scannedFiles = 0
     var scanStage = ""
@@ -68,7 +70,7 @@ final class AppModel {
     // MARK: Scanning
 
     func scan() {
-        guard !isScanning else { return }
+        guard !isScanning, transfer == nil, reviewItems == nil else { return }
         isScanning = true
         scannedFiles = 0
         scanStage = "Starting"
@@ -126,13 +128,13 @@ final class AppModel {
         if cleaned { scan() }
     }
 
-    func clean() {
+    func clean(excluding excluded: Set<String>) {
         guard let checks, !isCleaning else { return }
         isCleaning = true
         let config = config
         let store = store
         // Look again: something may have started since the sheet opened.
-        let items = checks.filter(\.ready).map(\.item)
+        let items = checks.filter { $0.ready && !excluded.contains($0.id) }.map(\.item)
         Task.detached(priority: .userInitiated) {
             let approved = Dictionary(uniqueKeysWithValues: checks.map { ($0.id, Set($0.paths)) })
             let fresh = Guard.preflight(items, config: config).map { check in
